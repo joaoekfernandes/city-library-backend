@@ -19,15 +19,20 @@ $stmt = $conn->prepare("
         CONCAT(m.firstName, ' ', m.lastName, ' (', m.userid, ')') AS borrower,
         b.BorrowDate
     FROM copy c
-    LEFT JOIN borrows b
-      ON b.DocID = c.DocID
+    LEFT JOIN (
+        SELECT *
+        FROM borrows
+        WHERE ReturnDate IS NULL
+    ) b
+      ON b.DocID = c.DocID 
      AND b.CopyNum = c.CopyNum
-     AND b.ReturnDate IS NULL
     LEFT JOIN member m
       ON m.userid = b.userid
     WHERE c.DocID = ?
+    GROUP BY c.CopyNum
     ORDER BY c.CopyNum
 ");
+
 
 $stmt->bind_param("i", $docId);
 $stmt->execute();
