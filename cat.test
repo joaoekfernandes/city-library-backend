@@ -1,0 +1,50 @@
+<?php
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
+header("Access-Control-Allow-Origin: *"); 
+header("Content-Type: application/json");
+header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type");
+
+require '../config.php';
+
+// Get optional search parameter
+$search = $_GET['search'] ?? '';
+
+$sql = "
+SELECT 
+    d.DocID,
+    d.Title,
+    b.Author,
+    d.Publisher,
+    d.numCopies - IFNULL(SUM(br.ReturnDate IS NULL), 0) AS available
+FROM DOCUMENT d
+JOIN BOOK b ON d.DocID = b.DocID
+LEFT JOIN BORROWS br 
+    ON d.DocID = br.DocID 
+    AND br.ReturnDate IS NULL
+";
+
+// Add search filter if search text is provided
+$params = [];
+if (!empty($search)) {
+    $sql .= " WHERE d.Title LIKE ? OR b.Author LIKE ? OR d.Publisher LIKE ?";
+    $likeSearch = "%$search%";
+    $params = [$likeSearch, $likeSearch, $likeSearch];
+}
+
+$sql .= " GROUP BY d.DocID ORDER BY d.Title ASC";
+
+$stmt = $conn->prepare($sql);
+
+// Bind parameters if search exists
+if (!empty($params)) {
+    $stmt->bind_param("sss", ...$params);
+}
+
+$stmt->execute();
+$result = $stmt->get_result();
+$books = $result->fetch_all(MYSQLI_ASSOC);
+
+echo json_encode($books);
+?>
